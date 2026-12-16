@@ -16,6 +16,8 @@ A command-line tool that filters stdin using Python's slice notation.
 
 ## Installation
 
+Requires Python 3.11 or newer.
+
 ```bash
 pipx install slice-bin
 ```
@@ -24,7 +26,19 @@ Using [pipx](https://pipx.pypa.io/) is recommended as it installs the tool in an
 
 ## Usage
 
-The basic syntax follows Python's slice notation: `[start:stop:step]`
+`slice EXPRESSION [FILE]` selects zero-based line indices. Stops are exclusive,
+negative indices count from the end of input, and the default step is `1`.
+A single index outside the input or an empty slice prints nothing.
+
+Use either the bare expression (for example, `1:5:2`) or a quoted expression
+with brackets (for example, `'[1:5:2]'`). With no file or with `-`, read
+from stdin as before. A named file is read as UTF-8 with its original line
+endings. The command does not add a newline to a line that does not have one.
+
+Invalid expressions and zero steps exit with status 2. Errors opening or
+decoding a named file exit with status 1. Forward slices with non-negative bounds can start
+output without waiting for end of input. Negative stops on forward slices keep
+a trailing buffer, while reverse slices buffer the input.
 
 ### Get a single line
 
@@ -105,6 +119,23 @@ $ seq 10 | slice ::-2
 6
 4
 2
+```
+
+### Read directly from a file
+
+```bash
+slice '[:-1]' input.txt
+```
+
+This prints all but the last line of `input.txt`. To read from stdin, use `slice :-1 < input.txt`. If the console script isn't on PATH, use
+`python -m slice_bin '[:-1]' input.txt` from the installed environment.
+
+## Development
+
+Run the standard-library test suite from the checkout:
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests
 ```
 
 ## License

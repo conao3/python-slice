@@ -1,75 +1,91 @@
-import itertools
 import sys
-from typing import Iterable, Iterator, Optional, TextIO
+from collections.abc import Iterable, Iterator, Sequence
+from typing import TextIO
 
 from . import lib
 
 
-def usage():
-    print("Usage: slice EXPRESSION")
+def usage(file: TextIO | None = None) -> None:
+    print("Usage: slice EXPRESSION [FILE]", file=file)
 
 
-def generator_start_stop(inpt: Iterable[str], start_: Optional[int], stop_: Optional[int]) -> Iterator[str]:
-    start = start_ or 0
-    stop = stop_ or sys.maxsize
-
-    if start < 0:
-        itr = lib.tail(inpt, -start)
-        islice_stop = start + stop
-        if islice_stop < 0:
-            return iter(())
-
-        return itertools.islice(itr, islice_stop)
-
-    if stop < 0:
-        itr = itertools.islice(inpt, start, None)
-        return iter(list(itr)[:stop])
-
-    return itertools.islice(inpt, start, stop)
+def generator_start_stop(
+    inpt: Iterable[str], start_: int | None, stop_: int | None
+) -> Iterator[str]:
+    return lib.iter_slice(inpt, slice(start_, stop_))
 
 
-def main1(inpt: TextIO, args: list[Optional[int]]):
-    for line in generator_start_stop(inpt, args[0], None):
-        print(line, end='')
-        return
+def main1(inpt: TextIO, args: list[int | None]) -> None:
+    sys.stdout.writelines(lib.iter_index(inpt, args[0] or 0))
 
 
-def main2(inpt: TextIO, args: list[Optional[int]]):
-    for line in generator_start_stop(inpt, args[0], args[1]):
-        print(line, end='')
+def main2(inpt: TextIO, args: list[int | None]) -> None:
+    sys.stdout.writelines(generator_start_stop(inpt, args[0], args[1]))
 
 
-def main3(inpt: TextIO, args: list[Optional[int]]):
-    start = args[0] or 0
-    end = args[1] or sys.maxsize
-    step = args[2] or 1
-
-    lines: Iterable[str] = inpt
-    if step < 0:
-        step = -step
-        lines = reversed(list(inpt))
-
-    itr = generator_start_stop(lines, start, end)
-    while (elm := next(itr, None)) is not None:
-        print(elm, end='')
-        lib.consume(itr, step - 1)
+def main3(inpt: TextIO, args: list[int | None]) -> None:
+    sys.stdout.writelines(lib.iter_slice(inpt, slice(*args)))
 
 
-def main():
-    if len(sys.argv) != 2:
-        usage()
-        sys.exit(1)
+def _parse_expression(expression: str) -> int | slice:
+    expression = expression.strip()
+    if expression.startswith("[") and expression.endswith("]"):
+        expression = expression[1:-1].strip()
 
-    expr = sys.argv[1]
+    fields = expression.split(":")
+    if len(fields) > 3:
+        raise ValueError("expected an index or start:stop[:step]")
 
-    args = [int(elm) if elm else None for elm in expr.split(':')]
-    len_args = len(args)
+    try:
+        if len(fields) == 1:
+            return int(fields[0])
+        selection = slice(*(int(field) if field.strip() else None for field in fields))
+    except ValueError:
+        raise ValueError("index, start, stop, and step must be integers") from None
+    if selection.step == 0:
+        raise ValueError("slice step cannot be zero")
+    return selection
 
-    if len_args == 1:
-        main1(sys.stdin, args)
-    elif len_args == 2:
-        main2(sys.stdin, args)
-    elif len_args == 3:
-        main3(sys.stdin, args)
+
+def _write_output(lines: Iterable[str], selection: int | slice) -> None:
+    if isinstance(selection, int):
+        sys.stdout.writelines(lib.iter_index(lines, selection))
     else:
-        lib.slice_with_list(sys.stdin, args)
+        sys.stdout.writelines(lib.iter_slice(lines, selection))
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) == 1 and args[0] in ("-h", "--help"):
+        usage()
+        print("Select lines by zero-based index or start:stop[:step].")
+        print(
+            "Read UTF-8 from FILE, or use standard input when FILE is omitted or '-'."
+        )
+        return 0
+
+    if not 1 <= len(args) <= 2:
+        usage(sys.stderr)
+        return 2
+
+    try:
+        selection = _parse_expression(args[0])
+    except ValueError as error:
+        print(f"slice: {error}", file=sys.stderr)
+        return 2
+
+    filename = args[1] if len(args) == 2 else "-"
+    try:
+        if filename == "-":
+            _write_output(sys.stdin, selection)
+        else:
+            with open(filename, encoding="utf-8", newline="") as lines:
+                _write_output(lines, selection)
+    except (OSError, UnicodeError) as error:
+        print(f"slice: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
