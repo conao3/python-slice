@@ -1,3 +1,4 @@
+import os
 import sys
 from collections.abc import Iterable, Iterator, Sequence
 from typing import TextIO
@@ -54,6 +55,17 @@ def _write_output(lines: Iterable[str], selection: int | slice) -> None:
         sys.stdout.writelines(lib.iter_slice(lines, selection))
 
 
+def _finish_output() -> None:
+    """Flush pending output, discarding it if standard output cannot take it."""
+    try:
+        sys.stdout.flush()
+    except OSError:
+        # Keep the interpreter from flushing to the broken output again at exit.
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
+        os.close(devnull)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if len(args) == 1 and args[0] in ("-h", "--help"):
@@ -79,10 +91,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         if filename == "-":
             _write_output(sys.stdin, selection)
         else:
-            with open(filename, encoding="utf-8", newline="") as lines:
+            with open(filename, encoding="utf-8", newline="\n") as lines:
                 _write_output(lines, selection)
+        sys.stdout.flush()
+    except BrokenPipeError:
+        _finish_output()
+        return 1
     except (OSError, UnicodeError) as error:
         print(f"slice: {error}", file=sys.stderr)
+        _finish_output()
         return 1
     return 0
 

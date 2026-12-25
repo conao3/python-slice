@@ -32,11 +32,14 @@ A single index outside the input or an empty slice prints nothing.
 
 Use either the bare expression (for example, `1:5:2`) or a quoted expression
 with brackets (for example, `'[1:5:2]'`). With no file or with `-`, read
-from stdin as before. A named file is read as UTF-8 with its original line
-endings. The command does not add a newline to a line that does not have one.
+from stdin. A named file is read as UTF-8 with its original line endings. Lines
+end at a newline (`\n`); a lone carriage return does not split a line. The
+command does not add a newline to a line that does not have one.
 
 Invalid expressions and zero steps exit with status 2. Errors opening or
-decoding a named file exit with status 1. Forward slices with non-negative bounds can start
+decoding a named file, or writing the output, exit with status 1. If the reader
+of the output closes the pipe early, the command exits with status 1 and prints
+no message. Forward slices with non-negative bounds can start
 output without waiting for end of input. Negative stops on forward slices keep
 a trailing buffer, while reverse slices buffer the input.
 

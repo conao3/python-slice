@@ -1,9 +1,11 @@
 import itertools
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import IO
 
 from slice_bin.lib import iter_index, iter_slice
 
@@ -68,6 +70,22 @@ class CommandLineTests(unittest.TestCase):
             timeout=5,
         )
 
+    @staticmethod
+    def run_slice_to(
+        output: IO[bytes] | int, stdin: bytes
+    ) -> subprocess.CompletedProcess:
+        environment = os.environ.copy()
+        environment.pop("PYTHONUNBUFFERED", None)
+        return subprocess.run(
+            [sys.executable, "-m", "slice_bin", ":"],
+            input=stdin,
+            stdout=output,
+            stderr=subprocess.PIPE,
+            env=environment,
+            check=False,
+            timeout=5,
+        )
+
     def test_stdin_examples_and_line_endings(self):
         cases = {
             "1": b"\n",
@@ -97,6 +115,46 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "café\r\n\r\n".encode())
         self.assertEqual(result.stderr, b"")
+
+    def test_file_and_stdin_split_only_at_newlines(self):
+        content = b"10%\r100%\r\ndone\n"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "progress.txt"
+            path.write_bytes(content)
+            for expression, expected in (("0", b"10%\r100%\r\n"), ("1:", b"done\n")):
+                with self.subTest(expression=expression):
+                    from_file = self.run_slice(expression, str(path))
+                    from_stdin = self.run_slice(expression, stdin=content)
+                    self.assertEqual(from_file.stdout, expected)
+                    self.assertEqual(from_stdin.stdout, expected)
+
+    def test_closed_output_pipe_is_silent(self):
+        for count in (1, 100_000):
+            with self.subTest(count=count):
+                reader, writer = os.pipe()
+                os.close(reader)
+                try:
+                    result = self.run_slice_to(writer, stdin=b"line\n" * count)
+                finally:
+                    os.close(writer)
+                self.assertEqual((result.returncode, result.stderr), (1, b""))
+
+    @unittest.skipUnless(os.path.exists("/dev/full"), "requires /dev/full")
+    def test_output_error_has_a_clean_diagnostic(self):
+        for count in (1, 100_000):
+            with self.subTest(count=count), open("/dev/full", "wb") as output:
+                result = self.run_slice_to(output, stdin=b"line\n" * count)
+                self.assertEqual(result.returncode, 1)
+                self.assertRegex(result.stderr, rb"\Aslice: [^\n]+\n\Z")
+
+    def test_lines_before_a_decoding_error_are_written(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "malformed.txt"
+            path.write_bytes(b"line\n" * 10_000 + b"\xff")
+            result = self.run_slice(":", str(path))
+        self.assertEqual(result.returncode, 1)
+        self.assertTrue(result.stdout.startswith(b"line\n"))
+        self.assertRegex(result.stderr, rb"\Aslice: [^\n]+\n\Z")
 
     def test_dash_means_standard_input(self):
         result = self.run_slice("-1", "-", stdin=b"one\ntwo")
