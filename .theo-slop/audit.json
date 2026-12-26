@@ -1,0 +1,40 @@
+{
+  "scope": [
+    "src/slice_bin/__init__.py",
+    "src/slice_bin/__main__.py",
+    "src/slice_bin/lib.py",
+    "tests/test_slice.py"
+  ],
+  "stage": 1,
+  "findings": [
+    {
+      "id": 1,
+      "title": "Redundant CLI wrappers",
+      "location": "src/slice_bin/__main__.py:13-28",
+      "evidence": "main1, main2 and main3 have no callers in the repository. Only main2 calls generator_start_stop. The installed entry point uses _write_output for index and slice dispatch."
+    },
+    {
+      "id": 2,
+      "title": "Duplicate output dispatch",
+      "location": "src/slice_bin/lib.py:81-90",
+      "evidence": "slice_with_list repeats the index and slice writes in __main__._write_output. It also validates list arguments and has no internal callers. Preserve those validation semantics if shared dispatch is considered."
+    },
+    {
+      "id": 3,
+      "title": "Unused public helpers",
+      "location": "src/slice_bin/lib.py:93-113",
+      "evidence": "consume, tail, nth, is_minus and minus have no repository callers. tail and nth use bounded Python APIs, so they cannot directly replace the paths tested with 10**40 bounds."
+    },
+    {
+      "id": 4,
+      "title": "Help output errors escape handling",
+      "location": "src/slice_bin/__main__.py:69-77",
+      "evidence": "PYTHONPATH=src python -m slice_bin --help >/dev/full exits 120 with an interpreter shutdown OSError on this VM. README specifies exit 1 for output errors. Help returns before the guarded flush. Check both help flags against /dev/full and a closed pipe."
+    }
+  ],
+  "negative_checks": [
+    "No vacuous tests",
+    "No comments repeating code",
+    "No fixed sleeps"
+  ]
+}

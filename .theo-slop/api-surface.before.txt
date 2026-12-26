@@ -1,0 +1,19 @@
+slice = slice_bin.__main__:main
+slice EXPRESSION [FILE] | slice -h | slice --help
+python -m slice_bin EXPRESSION [FILE]
+Exit codes: 0 success, 1 I/O error, 2 usage error
+slice_bin has no package-level definitions
+slice_bin.__main__.generator_start_stop(inpt: collections.abc.Iterable[str], start_: int | None, stop_: int | None) -> collections.abc.Iterator[str]
+slice_bin.__main__.main(argv: collections.abc.Sequence[str] | None = None) -> int
+slice_bin.__main__.main1(inpt: <class 'TextIO'>, args: list[int | None]) -> None
+slice_bin.__main__.main2(inpt: <class 'TextIO'>, args: list[int | None]) -> None
+slice_bin.__main__.main3(inpt: <class 'TextIO'>, args: list[int | None]) -> None
+slice_bin.__main__.usage(file: typing.TextIO | None = None) -> None
+slice_bin.lib.consume(textio: collections.abc.Iterator[typing.Any] | typing.TextIO, n: int) -> None
+slice_bin.lib.is_minus(n: int | None) -> TypeGuard[int]
+slice_bin.lib.iter_index(lines: collections.abc.Iterable[str], index: int) -> collections.abc.Iterator[str]
+slice_bin.lib.iter_slice(lines: collections.abc.Iterable[str], selection: slice) -> collections.abc.Iterator[str]
+slice_bin.lib.minus(a: int | None, b: int | None) -> int | None
+slice_bin.lib.nth(iterable, n, default=None)
+slice_bin.lib.slice_with_list(inpt: <class 'TextIO'>, args: list[int | None]) -> None
+slice_bin.lib.tail(textio: collections.abc.Iterable[str], n: int) -> collections.abc.Iterator[str]

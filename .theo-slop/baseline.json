@@ -1,0 +1,36 @@
+{
+  "base": "73d2d9574f94a4c2e0858873f197f5a6c662a8c3",
+  "vm": "Codex Cloud",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "command": "PYTHONPATH=src python -m unittest discover -s tests",
+  "tests_per_run": 16,
+  "exit_codes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "failures": 0,
+  "skips": 0,
+  "observed_flakes": 0,
+  "wall_ns_including_shell_and_subprocesses": [
+    1140892426,
+    1352035397,
+    1567397847,
+    1799326325,
+    1721855029,
+    1923679617,
+    1373180295,
+    1148519093,
+    1031590299,
+    1129689062
+  ],
+  "median_ns": 1362607846.0
+}
