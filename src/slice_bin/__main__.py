@@ -1,6 +1,6 @@
 import os
 import sys
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from typing import TextIO
 
 from . import lib
@@ -66,15 +66,42 @@ def _finish_output() -> None:
         os.close(devnull)
 
 
+def _guard_output(write: Callable[[], None]) -> int:
+    """Run write and return the exit status, reporting any I/O error."""
+    try:
+        write()
+    except BrokenPipeError:
+        _finish_output()
+        return 1
+    except (OSError, UnicodeError) as error:
+        print(f"slice: {error}", file=sys.stderr)
+        _finish_output()
+        return 1
+    return 0
+
+
+def _write_help() -> None:
+    usage()
+    print("Select lines by zero-based index or start:stop[:step].")
+    print(
+        "Read UTF-8 from FILE, or use standard input when FILE is omitted or '-'.",
+        flush=True,
+    )
+
+
+def _write_selection(filename: str, selection: int | slice) -> None:
+    if filename == "-":
+        _write_output(sys.stdin, selection)
+    else:
+        with open(filename, encoding="utf-8", newline="\n") as lines:
+            _write_output(lines, selection)
+    sys.stdout.flush()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if len(args) == 1 and args[0] in ("-h", "--help"):
-        usage()
-        print("Select lines by zero-based index or start:stop[:step].")
-        print(
-            "Read UTF-8 from FILE, or use standard input when FILE is omitted or '-'."
-        )
-        return 0
+        return _guard_output(_write_help)
 
     if not 1 <= len(args) <= 2:
         usage(sys.stderr)
@@ -87,21 +114,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     filename = args[1] if len(args) == 2 else "-"
-    try:
-        if filename == "-":
-            _write_output(sys.stdin, selection)
-        else:
-            with open(filename, encoding="utf-8", newline="\n") as lines:
-                _write_output(lines, selection)
-        sys.stdout.flush()
-    except BrokenPipeError:
-        _finish_output()
-        return 1
-    except (OSError, UnicodeError) as error:
-        print(f"slice: {error}", file=sys.stderr)
-        _finish_output()
-        return 1
-    return 0
+    return _guard_output(lambda: _write_selection(filename, selection))
 
 
 if __name__ == "__main__":

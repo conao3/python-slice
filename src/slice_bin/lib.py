@@ -48,6 +48,11 @@ def iter_index(lines: Iterable[str], index: int) -> Iterator[str]:
     """Yield the selected line, or nothing if the index is out of range."""
     if index >= 0:
         yield from _forward_slice(lines, index, index + 1, 1)
+    elif -index <= sys.maxsize:
+        # A bounded deque evicts lines in C, but its size must fit in Py_ssize_t.
+        tail_lines = collections.deque(lines, maxlen=-index)
+        if len(tail_lines) == -index:
+            yield tail_lines[0]
     else:
         retained, length = _retained_tail(lines, -index)
         if length >= -index:

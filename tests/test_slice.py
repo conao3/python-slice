@@ -26,7 +26,8 @@ class SliceTests(unittest.TestCase):
 
     def test_indices_match_python_except_missing_lines(self):
         lines = ["first\n", "\n", "last"]
-        for index in (-(10**40), -4, -3, -1, 0, 1, 2, 3, 10**40):
+        huge = (-(10**40), -sys.maxsize - 1, -sys.maxsize, 10**40)
+        for index in (*huge, -4, -3, -1, 0, 1, 2, 3):
             with self.subTest(index=index):
                 try:
                     expected = [lines[index]]
@@ -72,12 +73,17 @@ class CommandLineTests(unittest.TestCase):
 
     @staticmethod
     def run_slice_to(
-        output: IO[bytes] | int, stdin: bytes
+        output: IO[bytes] | int,
+        stdin: bytes = b"",
+        argument: str = ":",
+        unbuffered: bool = False,
     ) -> subprocess.CompletedProcess:
         environment = os.environ.copy()
         environment.pop("PYTHONUNBUFFERED", None)
+        if unbuffered:
+            environment["PYTHONUNBUFFERED"] = "1"
         return subprocess.run(
-            [sys.executable, "-m", "slice_bin", ":"],
+            [sys.executable, "-m", "slice_bin", argument],
             input=stdin,
             stdout=output,
             stderr=subprocess.PIPE,
@@ -144,6 +150,32 @@ class CommandLineTests(unittest.TestCase):
         for count in (1, 100_000):
             with self.subTest(count=count), open("/dev/full", "wb") as output:
                 result = self.run_slice_to(output, stdin=b"line\n" * count)
+                self.assertEqual(result.returncode, 1)
+                self.assertRegex(result.stderr, rb"\Aslice: [^\n]+\n\Z")
+
+    def test_help_to_closed_pipe_is_silent(self):
+        for option, unbuffered in itertools.product(("-h", "--help"), (False, True)):
+            with self.subTest(option=option, unbuffered=unbuffered):
+                reader, writer = os.pipe()
+                os.close(reader)
+                try:
+                    result = self.run_slice_to(
+                        writer, argument=option, unbuffered=unbuffered
+                    )
+                finally:
+                    os.close(writer)
+                self.assertEqual((result.returncode, result.stderr), (1, b""))
+
+    @unittest.skipUnless(os.path.exists("/dev/full"), "requires /dev/full")
+    def test_help_output_error_has_a_clean_diagnostic(self):
+        for option, unbuffered in itertools.product(("-h", "--help"), (False, True)):
+            with (
+                self.subTest(option=option, unbuffered=unbuffered),
+                open("/dev/full", "wb") as output,
+            ):
+                result = self.run_slice_to(
+                    output, argument=option, unbuffered=unbuffered
+                )
                 self.assertEqual(result.returncode, 1)
                 self.assertRegex(result.stderr, rb"\Aslice: [^\n]+\n\Z")
 
