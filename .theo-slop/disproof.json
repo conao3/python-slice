@@ -1,0 +1,44 @@
+{
+  "stage": 2,
+  "audited_commit": "c400a5cee8fec8341b6100b8fcdba58cf0469897",
+  "counts": {"survived": 2, "disproved": 1, "vetoed": 2},
+  "findings": [
+    {
+      "id": 1,
+      "status": "vetoed",
+      "reason": "All four wrappers are public imports. main2 calls generator_start_stop and main1 accepts [None] as index zero. Removing them breaks consumers."
+    },
+    {
+      "id": 2,
+      "status": "disproved",
+      "reason": "slice_with_list validates list arity and a missing index. _write_output takes a parsed selection. Sharing two writes has no demonstrated benefit."
+    },
+    {
+      "id": 3,
+      "status": "vetoed",
+      "reason": "consume, tail, nth, is_minus and minus remain public library imports. Local caller absence cannot establish downstream disuse."
+    },
+    {
+      "id": 4,
+      "status": "survived",
+      "reason": "Both help flags exit 120 on buffered /dev/full and closed pipes. Unbuffered writes leak tracebacks. Help bypasses guarded output and flush."
+    },
+    {
+      "id": "10wh-1",
+      "source": "10wh.md",
+      "status": "survived",
+      "reason": "Bounded deque for iter_index only when 1 <= -index <= sys.maxsize. Preserve the arbitrary precision fallback and slice length accounting.",
+      "median_speedup": 2.9302,
+      "minimum_speedup": 2.5696,
+      "pairs_ns_baseline_candidate": [
+        [160830617, 55671311], [134889125, 52493484],
+        [132568876, 44689129], [129577096, 43858038],
+        [134988807, 47348133], [137070655, 46785520],
+        [137657765, 46518514], [131713726, 46625918],
+        [136203669, 45534472], [137908595, 45131000],
+        [139162187, 47619239], [134592604, 45925876]
+      ]
+    }
+  ],
+  "workflow_actions_lock_needed": false
+}
